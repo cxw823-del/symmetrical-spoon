@@ -376,6 +376,20 @@
     box-shadow: 0 3px 8px rgba(26,107,60,.35);
   }
   .install-btn:active { transform: scale(.97); }
+
+  /* ===== 家人卡片 v2 ===== */
+  .person-card { flex-direction: column; align-items: stretch; gap: .8rem; }
+  .person-top { display: flex; align-items: center; gap: .9rem; }
+  .avatar { width: 3.6rem; height: 3.6rem; font-size: 1.7rem; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rel-pill { display: inline-block; background: #e8f5e9; color: var(--main-dark); border-radius: .5rem; padding: .05rem .55rem; font-size: .9rem; font-weight: 700; margin-right: .5rem; vertical-align: middle; }
+  .pname { font-size: 1.3rem; font-weight: 700; }
+  .pphone { color: #888; font-size: .95rem; margin-top: .15rem; }
+  .person-actions { flex-direction: row; }
+  .person-actions .act-btn { flex: 1; }
+  .icon-btn { border: 2px solid #ccc; background: #fff; color: #555; border-radius: .8rem; padding: .6rem .9rem; font-size: 1.15rem; cursor: pointer; }
+  .avatar-picker { display: flex; align-items: center; gap: 1rem; margin-bottom: .4rem; }
+  .del-btn { margin-top: .6rem; width: 100%; background: #fff; color: var(--warn); border: 2px solid var(--warn); border-radius: .8rem; padding: .7rem; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -425,14 +439,20 @@
 <section class="page" id="page-contacts">
   <div id="personList"></div>
   <button class="add-person" onclick="startAdd()">➕ 添加家人</button>
-  <div class="edit-form" id="addForm" style="display:none">
-    <label>称呼（比如：女儿、儿子）</label>
-    <input id="addName" placeholder="女儿">
-    <label>姓名（微信里显示的名字）</label>
-    <input id="addLabel" placeholder="小美">
+  <div class="edit-form" id="personForm" style="display:none">
+    <div class="avatar-picker">
+      <div class="avatar" id="formAvatar">📷</div>
+      <button class="icon-btn" onclick="document.getElementById('avatarInput').click()">📷 选照片</button>
+      <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="onAvatarPicked(this)">
+    </div>
+    <label>称呼（如：女儿、儿子）</label>
+    <input id="fRel" placeholder="女儿">
+    <label>名字（微信里显示的名字）</label>
+    <input id="fLabel" placeholder="小美">
     <label>电话号码</label>
-    <input id="addPhone" type="tel" inputmode="numeric" placeholder="13800138000">
-    <button class="save-btn" onclick="saveNew()">保存</button>
+    <input id="fPhone" type="tel" inputmode="numeric" placeholder="13800138000">
+    <button class="save-btn" onclick="saveForm()">保存</button>
+    <button class="del-btn" id="delBtn" style="display:none" onclick="deletePerson()">🗑 删除这位家人</button>
   </div>
 </section>
 
@@ -597,15 +617,17 @@ function renderPeople() {
   const list = document.getElementById("personList");
   list.innerHTML = people.map(p => `
     <div class="person-card">
-      <div class="avatar">${p.name === "女儿" ? "👧" : p.name === "儿子" ? "👦" : "🧑"}</div>
-      <div class="person-info">
-        <div class="pname">${escapeHtml(p.name)}</div>
-        <div class="prel">${escapeHtml(p.label)}</div>
+      <div class="person-top">
+        <div class="avatar">${p.avatar ? `<img src="${p.avatar}" alt="头像">` : (p.name === "女儿" ? "👧" : p.name === "儿子" ? "👦" : "🧑")}</div>
+        <div class="person-info">
+          <div class="pname"><span class="rel-pill">${escapeHtml(p.name)}</span>${escapeHtml(p.label)}</div>
+          <div class="pphone">📱 ${escapeHtml(p.phone)}</div>
+        </div>
       </div>
       <div class="person-actions">
-        <a class="act-btn act-call" href="tel:${p.phone}">📞 打电话</a>
-        <button class="act-btn act-wx" onclick="tipWeChat('${escapeHtml(p.label)}')">💬 微信找TA</button>
-        <button class="edit-btn" onclick="editPerson(${p.id})">✏️ 修改</button>
+        <button class="act-btn act-call" onclick="callById(${p.id})">📞 打电话</button>
+        <button class="act-btn act-wx" onclick="tipWeChatById(${p.id})">💬 微信找TA</button>
+        <button class="icon-btn" onclick="openEditor(${p.id})" aria-label="修改">✏️</button>
       </div>
     </div>`).join("");
 }
@@ -646,39 +668,106 @@ function showWxModal(label) {
   m.style.display = "flex";
 }
 function savePeople() { localStorage.setItem("axb_people", JSON.stringify(people)); }
+let editingId = null, avatarData = null;
+function personById(id) { return people.find(p => p.id === id); }
 function startAdd() {
-  addingNew = true;
-  document.getElementById("addForm").style.display = "block";
-  document.getElementById("addName").value = "";
-  document.getElementById("addLabel").value = "";
-  document.getElementById("addPhone").value = "";
+  editingId = null; avatarData = null;
+  document.getElementById("fRel").value = "";
+  document.getElementById("fLabel").value = "";
+  document.getElementById("fPhone").value = "";
+  document.getElementById("delBtn").style.display = "none";
+  renderFormAvatar();
+  document.getElementById("personForm").style.display = "block";
+  document.getElementById("personForm").scrollIntoView({ behavior: "smooth" });
 }
-function saveNew() {
-  const name = document.getElementById("addName").value.trim();
-  const label = document.getElementById("addLabel").value.trim();
-  const phone = document.getElementById("addPhone").value.trim();
-  if (!name || !phone) { toast("请填写称呼和电话号码"); return; }
-  people.push({ id: Date.now(), name, label: label || name, phone });
+function openEditor(id) {
+  const p = personById(id); if (!p) return;
+  editingId = id; avatarData = p.avatar || null;
+  document.getElementById("fRel").value = p.name;
+  document.getElementById("fLabel").value = p.label;
+  document.getElementById("fPhone").value = p.phone;
+  document.getElementById("delBtn").style.display = "block";
+  renderFormAvatar();
+  document.getElementById("personForm").style.display = "block";
+  document.getElementById("personForm").scrollIntoView({ behavior: "smooth" });
+}
+function renderFormAvatar() {
+  document.getElementById("formAvatar").innerHTML = avatarData ? `<img src="${avatarData}" alt="头像">` : "📷";
+}
+function onAvatarPicked(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 256;
+      const s = Math.min(max / img.width, max / img.height, 1);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * s);
+      c.height = Math.round(img.height * s);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      avatarData = c.toDataURL("image/jpeg", 0.8);
+      renderFormAvatar();
+      toast("📷 照片选好了，记得点保存");
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = "";
+}
+function saveForm() {
+  const rel = document.getElementById("fRel").value.trim() || "家人";
+  const label = document.getElementById("fLabel").value.trim() || rel;
+  const phone = document.getElementById("fPhone").value.trim();
+  if (!phone) { toast("请填写电话号码"); return; }
+  if (editingId) {
+    const p = personById(editingId);
+    p.name = rel; p.label = label; p.phone = phone; p.avatar = avatarData;
+  } else {
+    people.push({ id: Date.now(), name: rel, label, phone, avatar: avatarData });
+  }
   savePeople();
-  document.getElementById("addForm").style.display = "none";
-  addingNew = false;
+  document.getElementById("personForm").style.display = "none";
   renderPeople();
   toast("✅ 已保存");
 }
-function editPerson(id) {
-  const p = people.find(x => x.id === id);
-  if (!p) return;
-  const name = prompt("称呼（如：女儿）", p.name);
-  if (name === null) return;
-  const label = prompt("姓名（微信里显示的名字）", p.label);
-  if (label === null) return;
-  const phone = prompt("电话号码", p.phone);
-  if (phone === null) return;
-  p.name = name.trim() || p.name;
-  p.label = label.trim() || p.label;
-  p.phone = phone.trim() || p.phone;
+function deletePerson() {
+  if (!editingId) return;
+  if (!confirm("确定删除这位家人吗？")) return;
+  people = people.filter(p => p.id !== editingId);
   savePeople();
+  document.getElementById("personForm").style.display = "none";
   renderPeople();
+  toast("🗑 已删除");
+}
+
+/* ================= 设备检测 & 电脑端友好提示 ================= */
+const isMobile = /Android|iPhone|iPad|iPod|HarmonyOS/i.test(navigator.userAgent);
+function copyText(t) {
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(() => {});
+}
+function callById(id) {
+  const p = personById(id); if (!p) return;
+  if (!isMobile) { showInfoModal("📞 打电话", "电脑上打不了电话哦～<br>请在<b>手机</b>上打开本网址再点。<br>TA 的号码：<b>" + escapeHtml(p.phone) + "</b>"); return; }
+  location.href = "tel:" + p.phone;
+}
+function tipWeChatById(id) {
+  const p = personById(id); if (!p) return;
+  if (!isMobile) { copyText(p.label); showInfoModal("💬 微信找TA", "电脑上拉不起微信哦～<br>请在<b>手机</b>上打开本网址再点。<br>「" + escapeHtml(p.label) + "」已复制。"); return; }
+  tipWeChat(p.label);
+}
+function showInfoModal(title, html) {
+  let m = document.getElementById("infoModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "infoModal";
+    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.88);color:#fff;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;font-size:1.15rem;line-height:1.9";
+    document.body.appendChild(m);
+  }
+  m.innerHTML = "<div style='font-size:2.6rem'>" + title + "</div><div style='margin-top:1rem'>" + html + "</div><button class='info-close' style='margin-top:1.2rem;background:#1a6b3c;color:#fff;border:none;border-radius:1rem;padding:.8rem 2.2rem;font-size:1.15rem;font-weight:700'>好的 👌</button>";
+  m.querySelector(".info-close").onclick = () => { m.style.display = "none"; };
+  m.style.display = "flex";
 }
 
 /* ================= 教程步骤 ================= */
@@ -718,6 +807,7 @@ function readStep() {
 
 /* ================= 求助 ================= */
 function callNum(n) {
+  if (!isMobile) { showInfoModal("🆘 " + n, "电脑上打不了电话哦～<br>请在手机上打开本网址拨打。"); return; }
   if (confirm("确定要拨打 " + n + " 吗？")) location.href = "tel:" + n;
 }
 function copySms() {
