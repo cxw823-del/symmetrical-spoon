@@ -765,6 +765,19 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+/* ================= 微信内置浏览器提示 ================= */
+(function wechatGuard() {
+  const ua = navigator.userAgent.toLowerCase();
+  if (!ua.includes("micromessenger")) return;
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.88);color:#fff;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;text-align:center;font-size:1.25rem;line-height:1.9";
+  ov.innerHTML =
+    "<div style='font-size:3.2rem;margin-bottom:.8rem'>📤</div>" +
+    "<b style='font-size:1.4rem'>请用浏览器打开</b>" +
+    "<div style='font-size:1.05rem;margin-top:1rem'>微信里打不开桌面安装和语音朗读。<br>点右上角 「⋯」 → 选择<br><b style='color:#7fd8a0'>「在浏览器打开」</b><br>就都正常啦！</div>";
+  document.body.appendChild(ov);
+})();
+
 /* ================= 初始化 ================= */
 (function init() {
   const savedFont = localStorage.getItem("axb_font");
