@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<title>安心帮 - 老人手机助手</title>
+<!-- PWA：让网页可以安装成桌面 APP -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a6b3c">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="安心帮">
+<style>
+  :root {
+    --fs: 22px;            /* 基础字号，老人版要够大 */
+    --main: #1a6b3c;       /* 主色：稳重的绿色 */
+    --main-dark: #0f4d2a;
+    --bg: #fdfaf3;         /* 米白背景，对比柔和 */
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --warn: #c0392b;
+    --blue: #1565c0;
+    --orange: #e65100;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html { font-size: var(--fs); }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 560px;
+    margin: 0 auto;
+    padding-bottom: 6.5rem;   /* 留出底部导航高度 */
+    line-height: 1.6;
+  }
+
+  /* ===== 顶栏 ===== */
+  header {
+    background: var(--main);
+    color: #fff;
+    padding: 1rem 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky; top: 0; z-index: 10;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; }
+  #voiceToggle {
+    background: rgba(255,255,255,.2);
+    border: 2px solid rgba(255,255,255,.6);
+    color: #fff;
+    border-radius: 2rem;
+    padding: .4rem .9rem;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+  #voiceToggle.off { opacity: .5; text-decoration: line-through; }
+
+  /* ===== 页面切换 ===== */
+  .page { display: none; padding: 1.2rem; animation: fadeIn .25s; }
+  .page.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px);} to { opacity: 1; transform: none;} }
+
+  /* ===== 首页大按钮 ===== */
+  .greeting { font-size: 1.3rem; margin-bottom: 1rem; text-align: center; }
+  .big-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .big-btn {
+    border: none;
+    border-radius: 1.2rem;
+    padding: 1.6rem .8rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .5rem;
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,.15);
+    transition: transform .1s;
+  }
+  .big-btn:active { transform: scale(.96); }
+  .big-btn .emoji { font-size: 2.8rem; line-height: 1; }
+  .btn-call   { background: var(--main); }
+  .btn-wx     { background: #2eaa37; }
+  .btn-learn  { background: var(--blue); }
+  .btn-help   { background: var(--warn); }
+
+  .tip-box {
+    margin-top: 1.4rem;
+    background: #fff8e1;
+    border: 2px solid #f0c36d;
+    border-radius: 1rem;
+    padding: 1rem;
+    font-size: 1.05rem;
+  }
+
+  /* ===== 底部导航 ===== */
+  nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    max-width: 560px;
+    margin: 0 auto;
+    background: #fff;
+    border-top: 3px solid #ddd;
+    display: flex;
+    z-index: 20;
+  }
+  nav button {
+    flex: 1;
+    border: none;
+    background: none;
+    padding: .7rem 0 .9rem;
+    font-size: .95rem;
+    color: #666;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: .15rem;
+    cursor: pointer;
+  }
+  nav button .n-emoji { font-size: 1.7rem; }
+  nav button.active { color: var(--main); font-weight: 700; }
+
+  /* ===== 联系人 ===== */
+  .person-card {
+    background: var(--card);
+    border-radius: 1.2rem;
+    padding: 1.1rem 1.2rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,.1);
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .avatar {
+    width: 4rem; height: 4rem;
+    border-radius: 50%;
+    background: var(--main);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.8rem;
+    flex-shrink: 0;
+  }
+  .person-info { flex: 1; min-width: 0; }
+  .person-info .pname { font-size: 1.3rem; font-weight: 700; }
+  .person-info .prel { font-size: 1rem; color: #777; }
+  .person-actions { display: flex; flex-direction: column; gap: .5rem; }
+  .act-btn {
+    border: none;
+    border-radius: .8rem;
+    padding: .7rem 1rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+  }
+  .act-call { background: var(--main); }
+  .act-wx   { background: #2eaa37; }
+  .edit-btn {
+    border: 2px solid #bbb;
+    background: #fff;
+    color: #555;
+    border-radius: .8rem;
+    padding: .4rem .8rem;
+    font-size: .95rem;
+    cursor: pointer;
+  }
+  .edit-form { background: var(--card); border-radius: 1.2rem; padding: 1.1rem; margin-bottom: 1rem; box-shadow: 0 3px 8px rgba(0,0,0,.1); }
+  .edit-form label { display: block; font-size: 1rem; color: #555; margin: .6rem 0 .2rem; }
+  .edit-form input {
+    width: 100%;
+    font-size: 1.2rem;
+    padding: .6rem .8rem;
+    border: 2px solid #ccc;
+    border-radius: .6rem;
+  }
+  .save-btn {
+    margin-top: .8rem;
+    width: 100%;
+    background: var(--main);
+    color: #fff;
+    border: none;
+    border-radius: .8rem;
+    padding: .8rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .add-person {
+    width: 100%;
+    background: #fff;
+    border: 3px dashed var(--main);
+    color: var(--main);
+    border-radius: 1.2rem;
+    padding: 1rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* ===== 怎么办（教程） ===== */
+  .topic {
+    background: var(--card);
+    border-radius: 1.2rem;
+    padding: 1.1rem 1.2rem;
+    margin-bottom: 1rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,.1);
+    display: flex;
+    align-items: center;
+    gap: .9rem;
+    cursor: pointer;
+    border: none;
+    width: 100%;
+    text-align: left;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .topic:active { background: #f0f0f0; }
+  .topic .t-emoji { font-size: 2rem; }
+  .back-link {
+    background: none; border: none;
+    color: var(--blue);
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding: .4rem 0 1rem;
+    cursor: pointer;
+  }
+  .step-card {
+    background: var(--card);
+    border-radius: 1.2rem;
+    padding: 1.4rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,.1);
+  }
+  .step-num {
+    display: inline-block;
+    background: var(--blue);
+    color: #fff;
+    border-radius: 50%;
+    width: 2.6rem; height: 2.6rem;
+    text-align: center;
+    line-height: 2.6rem;
+    font-size: 1.3rem;
+    font-weight: 700;
+    margin-bottom: .6rem;
+  }
+  .step-text { font-size: 1.35rem; font-weight: 700; margin-bottom: .4rem; }
+  .step-detail { font-size: 1.1rem; color: #444; }
+  .step-nav { display: flex; gap: .8rem; margin-top: 1.2rem; }
+  .step-nav button {
+    flex: 1;
+    border: none;
+    border-radius: .8rem;
+    padding: .9rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .prev-btn { background: #e0e0e0; color: #333; }
+  .next-btn { background: var(--main); color: #fff; }
+  .read-btn { background: var(--blue); color: #fff; }
+  .done-banner {
+    margin-top: 1rem;
+    background: #e8f5e9;
+    border: 2px solid var(--main);
+    border-radius: 1rem;
+    padding: 1rem;
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--main-dark);
+  }
+
+  /* ===== 求助 ===== */
+  .sos-main {
+    width: 100%;
+    background: var(--warn);
+    color: #fff;
+    border: none;
+    border-radius: 1.4rem;
+    padding: 1.8rem 1rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(192,57,43,.4);
+    margin-bottom: 1.2rem;
+  }
+  .sos-row { display: flex; gap: .8rem; margin-bottom: 1.2rem; }
+  .sos-num {
+    flex: 1;
+    border: none;
+    border-radius: 1rem;
+    padding: 1.1rem .4rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #fff;
+    text-decoration: center;
+    cursor: pointer;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+  }
+  .sos-num .num { font-size: 1.5rem; }
+  .num-110 { background: #1565c0; }
+  .num-120 { background: #2e7d32; }
+  .num-119 { background: #e65100; }
+  .sos-msg {
+    background: #fff3e0;
+    border: 2px solid #ffb74d;
+    border-radius: 1rem;
+    padding: 1rem;
+    font-size: 1.05rem;
+  }
+  .sos-msg button {
+    margin-top: .6rem;
+    width: 100%;
+    background: var(--orange);
+    color: #fff;
+    border: none;
+    border-radius: .8rem;
+    padding: .9rem;
+    font-size: 1.1rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* ===== 字号设置 ===== */
+  .font-panel {
+    background: var(--card);
+    border-radius: 1.2rem;
+    padding: 1.2rem;
+    margin-top: 1.4rem;
+    box-shadow: 0 3px 8px rgba(0,0,0,.1);
+  }
+  .font-panel h3 { font-size: 1.2rem; margin-bottom: .6rem; }
+  .font-panel input[type=range] { width: 100%; height: 2.2rem; }
+  .font-preview { font-size: 1.6rem; text-align: center; padding: .5rem; }
+
+  .toast {
+    position: fixed;
+    left: 50%; bottom: 7rem;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,.8);
+    color: #fff;
+    padding: .8rem 1.4rem;
+    border-radius: 2rem;
+    font-size: 1.05rem;
+    z-index: 99;
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+    max-width: 90%;
+    text-align: center;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ===== 安装按钮 ===== */
+  .install-btn {
+    margin-top: .6rem;
+    width: 100%;
+    background: var(--main);
+    color: #fff;
+    border: none;
+    border-radius: .9rem;
+    padding: .9rem;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(26,107,60,.35);
+  }
+  .install-btn:active { transform: scale(.97); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🏡 安心帮</h1>
+  <button id="voiceToggle" onclick="toggleVoice()">🔊 朗读：开</button>
+</header>
+
+<!-- ================= 首页 ================= -->
+<section class="page active" id="page-home">
+  <p class="greeting" id="greeting">您好，今天过得还好吗？</p>
+  <div class="big-grid">
+    <button class="big-btn btn-call" onclick="go('contacts')">
+      <span class="emoji">📞</span>给儿女打电话
+    </button>
+    <button class="big-btn btn-wx" onclick="go('wxGuide')">
+      <span class="emoji">💬</span>用微信
+    </button>
+    <button class="big-btn btn-learn" onclick="go('learn')">
+      <span class="emoji">📖</span>遇到问题怎么办
+    </button>
+    <button class="big-btn btn-help" onclick="go('sos')">
+      <span class="emoji">🆘</span>紧急求助
+    </button>
+  </div>
+
+  <div class="font-panel">
+    <h3>🔍 字太小？拖这里变大</h3>
+    <input type="range" id="fontSlider" min="18" max="34" value="22"
+           oninput="setFont(this.value)">
+    <div class="font-preview" id="fontPreview">安心帮 大字版</div>
+  </div>
+
+  <div class="tip-box">
+    📲 <b>把安心帮装到手机桌面（变成真正的 APP）：</b><br>
+    <button class="install-btn" id="installBtn" onclick="installApp()">⬇️ 一键安装到桌面</button>
+    <div style="margin-top:.6rem;font-size:.95rem">
+      如果按钮没反应，就手动装：<br>
+      🔹 <b>安卓手机：</b>点浏览器右上角「⋮」→「添加到主屏幕 / 安装应用」<br>
+      🔹 <b>苹果 iPhone：</b>点底部中间的「分享」图标 →「添加到主屏幕」
+    </div>
+  </div>
+</section>
+
+<!-- ================= 联系人 ================= -->
+<section class="page" id="page-contacts">
+  <div id="personList"></div>
+  <button class="add-person" onclick="startAdd()">➕ 添加家人</button>
+  <div class="edit-form" id="addForm" style="display:none">
+    <label>称呼（比如：女儿、儿子）</label>
+    <input id="addName" placeholder="女儿">
+    <label>姓名（微信里显示的名字）</label>
+    <input id="addLabel" placeholder="小美">
+    <label>电话号码</label>
+    <input id="addPhone" type="tel" inputmode="numeric" placeholder="13800138000">
+    <button class="save-btn" onclick="saveNew()">保存</button>
+  </div>
+</section>
+
+<!-- ================= 微信教程 ================= -->
+<section class="page" id="page-wxGuide">
+  <button class="back-link" onclick="go('home')">← 返回首页</button>
+  <div class="step-card">
+    <div class="step-num">💬</div>
+    <div class="step-text">怎么找到家人、怎么打视频？</div>
+    <p class="step-detail" style="margin-bottom:1rem">选一个您想学的，我一步一步教您，每一步都能<b>听朗读</b>。</p>
+    <button class="topic" onclick="openTopic('find')"><span class="t-emoji">🔍</span>找不到家人微信了</button>
+    <button class="topic" onclick="openTopic('video')"><span class="t-emoji">📹</span>想跟家人打视频电话</button>
+    <button class="topic" onclick="openTopic('voice')"><span class="t-emoji">🎤</span>想发语音消息</button>
+    <button class="topic" onclick="openTopic('money')"><span class="t-emoji">💰</span>收到"红包/中奖"消息，是真的吗？</button>
+  </div>
+</section>
+
+<!-- ================= 怎么办 ================= -->
+<section class="page" id="page-learn">
+  <button class="back-link" onclick="go('home')">← 返回首页</button>
+  <div class="step-card">
+    <div class="step-num">📖</div>
+    <div class="step-text">手机遇到问题，先别急</div>
+    <p class="step-detail" style="margin-bottom:1rem">点您遇到的情况，一步一步教您解决。</p>
+    <button class="topic" onclick="openTopic('nosound')"><span class="t-emoji">🔇</span>手机没有声音了</button>
+    <button class="topic" onclick="openTopic('notype')"><span class="t-emoji">⌨️</span>打字打不出来 / 键盘不见了</button>
+    <button class="topic" onclick="openTopic('stuck')"><span class="t-emoji">🐌</span>手机卡住了、点不动</button>
+    <button class="topic" onclick="openTopic('scam')"><span class="t-emoji">⚠️</span>收到奇怪的链接、电话，怕被骗</button>
+    <button class="topic" onclick="openTopic('find')"><span class="t-emoji">🔍</span>找不到家人微信了</button>
+    <button class="topic" onclick="openTopic('video')"><span class="t-emoji">📹</span>想跟家人打视频电话</button>
+    <button class="topic" onclick="openTopic('voice')"><span class="t-emoji">🎤</span>想发语音消息</button>
+    <button class="topic" onclick="openTopic('money')"><span class="t-emoji">💰</span>收到"红包/中奖"消息，是真的吗？</button>
+  </div>
+</section>
+
+<!-- ================= 步骤详情 ================= -->
+<section class="page" id="page-step">
+  <button class="back-link" onclick="go('learn')">← 返回问题列表</button>
+  <div class="step-card" id="stepCard"></div>
+</section>
+
+<!-- ================= 求助 ================= -->
+<section class="page" id="page-sos">
+  <button class="back-link" onclick="go('home')">← 返回首页</button>
+  <button class="sos-main" onclick="copySms()">
+    🆘 点我：给家人发求助短信
+  </button>
+  <div class="sos-row">
+    <button class="sos-num num-110" onclick="callNum('110')"><span class="num">110</span>报警</button>
+    <button class="sos-num num-120" onclick="callNum('120')"><span class="num">120</span>急救</button>
+    <button class="sos-num num-119" onclick="callNum('119')"><span class="num">119</span>火警</button>
+  </div>
+  <div class="sos-msg">
+    📋 <b>怎么用？</b>点上面的大按钮，求助短信就准备好了。再打开微信或短信，粘贴发给家人就行。也可以直接点 110 / 120 / 119 打电话。
+  </div>
+</section>
+
+<!-- ================= 底部导航 ================= -->
+<nav>
+  <button class="active" id="nav-home" onclick="go('home')"><span class="n-emoji">🏠</span>首页</button>
+  <button id="nav-contacts" onclick="go('contacts')"><span class="n-emoji">👨‍👩‍👧</span>家人</button>
+  <button id="nav-learn" onclick="go('learn')"><span class="n-emoji">📖</span>怎么办</button>
+  <button id="nav-sos" onclick="go('sos')"><span class="n-emoji">🆘</span>求助</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 数据 ================= */
+const DEFAULT_PEOPLE = [
+  { id: 1, name: "女儿", label: "小美", phone: "13800000001" },
+  { id: 2, name: "儿子", label: "大强", phone: "13800000002" }
+];
+let people = JSON.parse(localStorage.getItem("axb_people") || "null") || DEFAULT_PEOPLE;
+let addingNew = false;
+let voiceOn = localStorage.getItem("axb_voice") !== "off";
+
+const TOPICS = {
+  find: {
+    title: "🔍 找不到家人微信了",
+    steps: [
+      { text: "第一步：回到手机桌面", detail: "找到那个绿色的、有两个对话气泡的图标，它就是微信。点一下打开。" },
+      { text: "第二步：点最下面的「通讯录」", detail: "打开微信后，看屏幕最下面一排，点右边第二个「通讯录」。" },
+      { text: "第三步：找到家人", detail: "列表是按名字排的，从上往下滑，就能看到女儿、儿子的名字。" },
+      { text: "第四步：点名字，就能聊天了", detail: "点一下家人名字，再点下面的「发消息」，就可以聊天、打语音电话了。" },
+      { text: "找不到怎么办？", detail: "点右上角的放大镜图标 🔍，输入家人的名字，一点就出来了。" }
+    ]
+  },
+  video: {
+    title: "📹 想跟家人打视频电话",
+    steps: [
+      { text: "第一步：打开微信", detail: "点桌面上绿色的微信图标。" },
+      { text: "第二步：点「通讯录」找到家人", detail: "屏幕最下面一排，点「通讯录」，再找到家人名字，点进去。" },
+      { text: "第三步：点右下角的「音视频通话」", detail: "进入聊天后，点屏幕右下角的 ⊕ 或「音视频通话」按钮。" },
+      { text: "第四步：选「视频通话」", detail: "弹出选择后，点「视频通话」。等一等，家人那边就会响，接起来就能看到彼此了。" }
+    ]
+  },
+  voice: {
+    title: "🎤 想发语音消息",
+    steps: [
+      { text: "第一步：打开微信，进入家人的聊天", detail: "在「通讯录」里找到家人，点名字，再点「发消息」。" },
+      { text: "第二步：按住这个按钮说话", detail: "屏幕最下面有个「按住 说话」的按钮。用手指一直按着它，对着手机底部说话。" },
+      { text: "第三步：说完松手", detail: "说完就松开手指，语音就发出去了。想取消的话，手指往上滑再松开。" }
+    ]
+  },
+  money: {
+    title: "💰 收到「红包/中奖」消息，是真的吗？",
+    steps: [
+      { text: "先记住一句话：不点、不转账", detail: "天上不会掉馅饼。凡是说要您点链接、输密码、转账、交保证金的，一律先停下。" },
+      { text: "微信真正的红包长这样", detail: "真正的红包是橙色的方块，写着「微信红包」，要点开输入支付密码才能领。任何让您「先转账再领红包」的都是骗局！" },
+      { text: "拿不准就问家人", detail: "把消息截图或念给儿女听，让他们帮您判断。或者打我们的求助电话。" }
+    ]
+  },
+  nosound: {
+    title: "🔇 手机没有声音了",
+    steps: [
+      { text: "第一步：按手机侧面的音量键 +", detail: "手机左侧或右侧有一排小按键，按上面那个（+），把声音调大。" },
+      { text: "第二步：检查静音模式", detail: "如果屏幕顶部显示 🚫 或小铃铛上有斜线，说明开了静音。从屏幕最上面往下滑，找到铃铛图标，点一下关掉静音。" },
+      { text: "第三步：检查连接了蓝牙耳机吗", detail: "声音可能跑到蓝牙耳机里了。打开设置里的蓝牙，断开耳机试试。" }
+    ]
+  },
+  notype: {
+    title: "⌨️ 打字打不出来 / 键盘不见了",
+    steps: [
+      { text: "第一步：点一下输入框", detail: "屏幕上出现闪烁竖线「|」的地方就是输入框，点它一下，键盘就会跳出来。" },
+      { text: "第二步：如果键盘不见了", detail: "点输入框的最右边，通常有个小键盘图标，点一下键盘就回来了。" },
+      { text: "第三步：还是不行就重启", detail: "按住电源键（侧面或顶部的按键）几秒钟，选「关机」或「重启」。开机后再试。" }
+    ]
+  },
+  stuck: {
+    title: "🐌 手机卡住了、点不动",
+    steps: [
+      { text: "第一步：等十秒钟", detail: "有时候只是应用反应慢，稍等一下就好。" },
+      { text: "第二步：重启手机", detail: "按住电源键几秒，出现菜单后点「重启」。九成九的问题重启都能解决，别担心。" },
+      { text: "第三步：重启后还卡", detail: "打给儿女，让他们帮您看看，或者拿到手机店检修。" }
+    ]
+  },
+  scam: {
+    title: "⚠️ 收到奇怪的链接、电话，怕被骗",
+    steps: [
+      { text: "记住三不：不点、不信、不转账", detail: "陌生的链接不点，陌生的电话不信，要钱的操作不做。骗子最怕您停下来。" },
+      { text: "冒充儿女/公检法的电话怎么办", detail: "挂掉！然后直接打儿女本人的电话核实（用家人页面里存的号码，不要用对方给的号码）。" },
+      { text: "已经点了链接、输了密码", detail: "别慌，马上：1）告诉儿女；2）把相关银行卡先冻结（打银行客服）；3）打 110 报警。越早处理损失越小。" }
+    ]
+  }
+};
+
+/* ================= 页面切换 ================= */
+function go(page) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById("page-" + page).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+  const navMap = { home:"nav-home", contacts:"nav-contacts", learn:"nav-learn", sos:"nav-sos" };
+  const navId = navMap[page] || (page === "wxGuide" ? "nav-home" : page === "step" ? "nav-learn" : null);
+  if (navId) document.getElementById(navId).classList.add("active");
+  window.scrollTo(0, 0);
+  stopSpeak();
+}
+
+/* ================= 联系人 ================= */
+function renderPeople() {
+  const list = document.getElementById("personList");
+  list.innerHTML = people.map(p => `
+    <div class="person-card">
+      <div class="avatar">${p.name === "女儿" ? "👧" : p.name === "儿子" ? "👦" : "🧑"}</div>
+      <div class="person-info">
+        <div class="pname">${escapeHtml(p.name)}</div>
+        <div class="prel">${escapeHtml(p.label)}</div>
+      </div>
+      <div class="person-actions">
+        <a class="act-btn act-call" href="tel:${p.phone}">📞 打电话</a>
+        <button class="act-btn act-wx" onclick="tipWeChat('${escapeHtml(p.label)}')">💬 微信找TA</button>
+        <button class="edit-btn" onclick="editPerson(${p.id})">✏️ 修改</button>
+      </div>
+    </div>`).join("");
+}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+}
+function tipWeChat(label) {
+  speak("打开微信，点下面的通讯录，找到" + label + "，点名字就可以聊天了。");
+  toast("💡 打开微信 → 通讯录 → 找到「" + label + "」");
+}
+function savePeople() { localStorage.setItem("axb_people", JSON.stringify(people)); }
+function startAdd() {
+  addingNew = true;
+  document.getElementById("addForm").style.display = "block";
+  document.getElementById("addName").value = "";
+  document.getElementById("addLabel").value = "";
+  document.getElementById("addPhone").value = "";
+}
+function saveNew() {
+  const name = document.getElementById("addName").value.trim();
+  const label = document.getElementById("addLabel").value.trim();
+  const phone = document.getElementById("addPhone").value.trim();
+  if (!name || !phone) { toast("请填写称呼和电话号码"); return; }
+  people.push({ id: Date.now(), name, label: label || name, phone });
+  savePeople();
+  document.getElementById("addForm").style.display = "none";
+  addingNew = false;
+  renderPeople();
+  toast("✅ 已保存");
+}
+function editPerson(id) {
+  const p = people.find(x => x.id === id);
+  if (!p) return;
+  const name = prompt("称呼（如：女儿）", p.name);
+  if (name === null) return;
+  const label = prompt("姓名（微信里显示的名字）", p.label);
+  if (label === null) return;
+  const phone = prompt("电话号码", p.phone);
+  if (phone === null) return;
+  p.name = name.trim() || p.name;
+  p.label = label.trim() || p.label;
+  p.phone = phone.trim() || p.phone;
+  savePeople();
+  renderPeople();
+}
+
+/* ================= 教程步骤 ================= */
+let curTopic = null, curStep = 0;
+function openTopic(key) {
+  curTopic = TOPICS[key];
+  curStep = 0;
+  renderStep();
+  go("step");
+}
+function renderStep() {
+  const t = curTopic, i = curStep;
+  const s = t.steps[i];
+  const isLast = i === t.steps.length - 1;
+  document.getElementById("stepCard").innerHTML = `
+    <div style="font-size:1.3rem;font-weight:700;margin-bottom:.8rem">${t.title}</div>
+    <div class="step-num">${i + 1}</div>
+    <div class="step-text">${s.text}</div>
+    <div class="step-detail">${s.detail}</div>
+    <div class="step-nav">
+      <button class="prev-btn" onclick="prevStep()" ${i === 0 ? 'style="visibility:hidden"' : ''}>← 上一步</button>
+      <button class="read-btn" onclick="readStep()">🔊 朗读</button>
+      ${isLast
+        ? `<button class="next-btn" onclick="finishTopic()">完成 ✓</button>`
+        : `<button class="next-btn" onclick="nextStep()">下一步 →</button>`}
+    </div>
+    ${isLast ? `<div class="done-banner">🎉 学会啦！不明白的地方随时问家人。</div>` : ""}`;
+  speak(t.title + "。" + s.text + "。" + s.detail);
+}
+function nextStep() { if (curStep < curTopic.steps.length - 1) { curStep++; renderStep(); } }
+function prevStep() { if (curStep > 0) { curStep--; renderStep(); } }
+function finishTopic() { go("learn"); toast("✅ 真棒！又学会了一招"); }
+function readStep() {
+  const s = curTopic.steps[curStep];
+  speak(curTopic.title + "。" + s.text + "。" + s.detail);
+}
+
+/* ================= 求助 ================= */
+function callNum(n) {
+  if (confirm("确定要拨打 " + n + " 吗？")) location.href = "tel:" + n;
+}
+function copySms() {
+  const p = people[0];
+  const text = p
+    ? `【求助】我是${p.name === "女儿" ? "妈妈/爸爸" : "家里老人"}，我遇到了麻烦，请回我电话或来帮我。我的位置：________`
+    : "【求助】我遇到了麻烦，请回我电话或来帮我。";
+  navigator.clipboard && navigator.clipboard.writeText(text)
+    .then(() => toast("📋 求助短信已复制！去微信或短信里粘贴发给家人"))
+    .catch(() => { prompt("长按复制下面这段文字，发给家人：", text); });
+}
+
+/* ================= 语音朗读 ================= */
+function speak(text) {
+  if (!voiceOn || !("speechSynthesis" in window)) return;
+  stopSpeak();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "zh-CN";
+  u.rate = 0.9;   /* 老人听慢一点 */
+  speechSynthesis.speak(u);
+}
+function stopSpeak() {
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+function toggleVoice() {
+  voiceOn = !voiceOn;
+  localStorage.setItem("axb_voice", voiceOn ? "on" : "off");
+  updateVoiceBtn();
+  if (!voiceOn) stopSpeak();
+  else speak("朗读已打开");
+}
+function updateVoiceBtn() {
+  const b = document.getElementById("voiceToggle");
+  b.textContent = voiceOn ? "🔊 朗读：开" : "🔇 朗读：关";
+  b.classList.toggle("off", !voiceOn);
+}
+
+/* ================= 字号 ================= */
+function setFont(v) {
+  document.documentElement.style.setProperty("--fs", v + "px");
+  document.getElementById("fontPreview").style.fontSize = (v / 12) + "rem";
+  localStorage.setItem("axb_font", v);
+}
+
+/* ================= 工具 ================= */
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+/* ================= PWA 安装 & 离线缓存 ================= */
+let deferredPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+async function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === "accepted") toast("✅ 安装成功！去桌面找找绿色图标");
+    deferredPrompt = null;
+  } else {
+    toast("请按下方提示手动添加到主屏幕");
+  }
+}
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+
+/* ================= 初始化 ================= */
+(function init() {
+  const savedFont = localStorage.getItem("axb_font");
+  if (savedFont) {
+    document.getElementById("fontSlider").value = savedFont;
+    setFont(savedFont);
+  }
+  updateVoiceBtn();
+  renderPeople();
+  const h = new Date().getHours();
+  document.getElementById("greeting").textContent =
+    h < 11 ? "早上好！今天也要开开心心的 😊" :
+    h < 14 ? "中午好！吃饱了吗？😊" :
+    h < 18 ? "下午好！喝口水休息一下吧 😊" : "晚上好！今天辛苦了 😊";
+})();
+</script>
+</body>
+</html>
