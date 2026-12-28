@@ -613,8 +613,37 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 function tipWeChat(label) {
-  speak("打开微信，点下面的通讯录，找到" + label + "，点名字就可以聊天了。");
-  toast("💡 打开微信 → 通讯录 → 找到「" + label + "」");
+  /* 1) 自动复制TA的名字，待会粘贴搜索用 */
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(label).catch(() => {});
+  }
+  speak("名字已复制。微信马上打开：点最上面的搜索框，长按粘贴，再点名字就能聊天啦。");
+  /* 2) 先弹大字说明，再拉起微信，避免页面被打断看不到提示 */
+  showWxModal(label);
+  /* 3) 半秒后自动唤起微信APP */
+  setTimeout(() => { location.href = "weixin://"; }, 600);
+}
+
+function showWxModal(label) {
+  let m = document.getElementById("wxModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "wxModal";
+    m.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.9);color:#fff;z-index:998;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1.5rem;text-align:center;font-size:1.2rem;line-height:1.9";
+    document.body.appendChild(m);
+  }
+  m.innerHTML =
+    "<div style='font-size:3rem'>💬</div>" +
+    "<b style='font-size:1.4rem'>微信打开后，只需 3 步</b>" +
+    "<div style='margin-top:1rem;font-size:1.1rem;text-align:left;background:rgba(255,255,255,.14);border-radius:1rem;padding:1rem 1.2rem;width:100%'>" +
+    "① 点微信<b>最上面的搜索框</b> 🔍<br>" +
+    "② <b>长按</b>输入框 → 点「粘贴」<br>" +
+    "　（「" + escapeHtml(label) + "」已自动复制）<br>" +
+    "③ 点 TA 的名字 → 发消息 / 视频" +
+    "</div>" +
+    "<button class='wx-close' style='margin-top:1.2rem;background:#2eaa37;color:#fff;border:none;border-radius:1rem;padding:.9rem 2.4rem;font-size:1.25rem;font-weight:700'>我知道啦 👌</button>";
+  m.querySelector(".wx-close").onclick = () => { m.style.display = "none"; };
+  m.style.display = "flex";
 }
 function savePeople() { localStorage.setItem("axb_people", JSON.stringify(people)); }
 function startAdd() {
